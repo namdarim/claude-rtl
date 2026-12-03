@@ -31,7 +31,7 @@
      buttons' column; the text is a block span in a pre, wrapped, with the buttons' width kept free on
      the right */
   .codeblock { position: relative; width: fit-content; min-width: min(100%, 318px); max-width: 100% }
-  .fence { border-radius: 8px; overflow: clip }
+  .epitaxy-fence { border-radius: 8px; overflow: clip }
   .code-card { white-space: pre-wrap; word-break: break-word; margin: 0; padding: 8px calc(32px + 1ch) 8px calc(10px + 1ch); font: 13px/20px monospace; letter-spacing: calc(round(up, 1ch, 1px / 64) - 1ch); font-feature-settings: "liga", "clig", "calt" }
   .code-text { display: block; contain: content }
   .actions { position: absolute; top: 0; bottom: 0; right: 7px; display: flex; align-items: flex-start; pointer-events: none }
@@ -84,33 +84,40 @@
       <p dir="ltr" id="restore" data-expect="app">Docker اول آمده ولی این بند فارسی است.</p>
       <p dir="ltr" id="rewrite" data-expect="over">Markdown اول آمده و بقیهٔ این بند فارسی است.</p>
     </div>
-    <!-- Code blocks the way the Code tab draws them: dir="ltr" on the block, the text in a pre. A block
-         of Persian prose, such as a message drafted to be copied, reads right to left, even a line of
-         it that opens with a Latin name; code that holds Persian strings, values or comments keeps the
-         app's left to right. More are added by the script below. -->
+    <!-- Code blocks in messages the way the Code tab draws them: dir="ltr" on the block, the text in a
+         pre in .epitaxy-fence. A block of Persian prose, such as a message drafted to be copied, reads
+         right to left, even a line of it that opens with a Latin name; code that holds Persian
+         strings, values, comments or lines of Persian between lines of code keeps the app's left to
+         right, and so does a pre outside a fence, such as the output of a command the block ran.
+         More are added by the script below. -->
     <div class="message message-fa" id="fences" data-expect="none">
       <p dir="rtl" data-expect="app">پیش‌نویس پیام برای مشتری:</p>
-      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" data-expect="code"><span class="code-text" data-expect-line="rtl">سلام، وقت بخیر
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="epitaxy-fence" data-expect="none"><pre class="code-card" data-expect="code"><span class="code-text" data-expect-line="rtl">سلام، وقت بخیر
 دکمهٔ تماس دوباره برگشت و الان روی کارت محصول‌های بی‌قیمت و صفحهٔ خود محصول هست.
 WoodMart استایل دکمه را هنوز در تنظیمات داشت، ولی کدی که دکمه را می‌ساخت در Code Snippets نبود.
 درخواست‌های /ajax-products-tabs/ از ساعت ۸:۲۴ تا ۸:۳۳ خطای ۵۰۰ دادند.
 با تشکر</span></pre></div><div class="actions" data-expect="none"><button aria-label="Copy code" class="copy" data-expect="none"></button></div></div></div>
-      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr">def greet(name):
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="epitaxy-fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr">def greet(name):
     print('سلام ' + name)
     return 'خوش آمدید'
 greet(user)</span></pre></div></div></div>
-      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr">title: عنوان صفحه
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="epitaxy-fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr">title: عنوان صفحه
 description: توضیح کوتاه دربارهٔ این صفحه
 layout: page</span></pre></div></div></div>
-      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr"># نصب بسته‌ها
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="epitaxy-fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr"># نصب بسته‌ها
 npm install</span></pre></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="epitaxy-fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr">cat > notes.md &lt;&lt;'EOF'
+سلام، این متن فارسی است.
+خط دوم هم فارسی است.
+EOF</span></pre></div></div><div class="output" data-expect="none"><pre data-expect="none">سلام، این خروجی فرمانی است که بلوک اجرا کرد.
+خط دوم خروجی هم فارسی است.</pre></div></div>
       <!-- Text that streams in: English first, then a Persian draft; and a Persian draft the app
            replaces with code -->
-      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" id="streamed" data-expect="code"><span class="code-text" data-expect-line="rtl">Drafting</span></pre></div></div></div>
-      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" id="recoded" data-expect="none"><span class="code-text" data-expect-line="ltr">این بلوک اول متن فارسی بود.
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="epitaxy-fence" data-expect="none"><pre class="code-card" id="streamed" data-expect="code"><span class="code-text" data-expect-line="rtl">Drafting</span></pre></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="epitaxy-fence" data-expect="none"><pre class="code-card" id="recoded" data-expect="none"><span class="code-text" data-expect-line="ltr">این بلوک اول متن فارسی بود.
 بعد اپ آن را با کد عوض کرد.</span></pre></div></div></div>
-      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" id="late-fence" data-expect="none"></div></div></div>
-      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" id="shadow-fence" data-expect="none"></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="epitaxy-fence" id="late-fence" data-expect="none"></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="epitaxy-fence" id="shadow-fence" data-expect="none"></div></div></div>
       <div data-expect="none" id="diff-host"></div>
       <div contenteditable="true" data-expect="none"><pre data-expect="none">سلام، این متن در ویرایشگر است.
 و ویرایشگر جهتش را خودش می‌گذارد.</pre></div>

@@ -21,8 +21,10 @@
   // Latin name is; a Persian comment over a command is not
   const PROSE_SHARE = 2 / 3
   // Text in quotes or backticks says nothing about a line of code: code that prints or matches a
-  // Persian string, or a Persian value in JSON, is still code
-  const CODE_QUOTED = /«[^«»]*»|“[^“”]*”|"[^"\n]*"|'[^'\n]*'|`[^`\n]*`/g
+  // Persian string, or has a Persian value in JSON, is still code. Triple quotes, backticks and "…"
+  // may span lines, as a multi-line string or a commit message in a command does; '…' may not, since
+  // prose has apostrophes. A link says nothing about its line either.
+  const CODE_QUOTED = /"""[\s\S]*?"""|'''[\s\S]*?'''|`[^`]*`|«[^«»]*»|“[^“”]*”|"[^"]*"|'[^'\n]*'|[A-Za-z][\w+.-]*:\/\/\S+/g
   const MAX_TEXT = 4000
 
   // Words outside quotes: how many have right-to-left letters, and how many only Latin ones
@@ -66,25 +68,27 @@
   }
 
   // Whether a code block is Persian prose, such as a message drafted to be copied, rather than code
-  // that holds Persian. Its lines are read outside quotes and backticks: more than half of those with
-  // letters open with a right-to-left one and a third of its words are Persian, or half of them do
-  // and two thirds of its words are. Code that quotes Persian, has Persian values or a Persian comment
-  // over a command keeps the app's left to right. The whole block then reads right to left, as a
-  // Persian message does, so a line that opens with a Latin name reads in order with the rest.
-  function codeWantsRtl(lines) {
+  // that holds Persian. Its lines are read outside quotes, backticks and links. More than half of
+  // those with letters must open with a right-to-left one and a third of its words be Persian, or
+  // half of them and two thirds of its words; and at most a quarter of them may be Latin only, as
+  // the lines of code around a heredoc or a template's Persian text are. So code that quotes
+  // Persian, has Persian values, a Persian comment over a command or Persian lines between lines of
+  // code keeps the app's left to right. The whole block then reads right to left, as a Persian
+  // message does, so a line that opens with a Latin name reads in order with the rest.
+  function codeWantsRtl(text) {
     let counted = 0
     let opensRtl = 0
-    let text = ''
-    for (const line of lines) {
-      const bare = line.replace(CODE_QUOTED, ' ')
-      const dir = firstStrong(bare)
+    let latinOnly = 0
+    const bare = text.slice(0, MAX_TEXT).replace(CODE_QUOTED, ' ')
+    for (const line of bare.split('\n')) {
+      const dir = firstStrong(line)
       if (!dir) continue
       counted++
       if (dir === 'rtl') opensRtl++
-      text += '\n' + bare
+      else if (!RTL_CHAR.test(line)) latinOnly++
     }
-    if (opensRtl === 0 || opensRtl * 2 < counted) return false
-    const [rtl, ltr] = countWords(text)
+    if (opensRtl === 0 || opensRtl * 2 < counted || latinOnly * 4 > counted) return false
+    const [rtl, ltr] = countWords(bare)
     return rtl > 0 && rtl >= (rtl + ltr) * (opensRtl * 2 > counted ? PERSIAN_SHARE : PROSE_SHARE)
   }
 
@@ -103,6 +107,11 @@
   // exception, decided as a whole by codeWantsRtl before this applies.
   const SKIP = 'pre, code, kbd, samp, svg, math, textarea, input, select, [contenteditable], .ProseMirror, .font-mono, [data-code]'
   const EDITOR = 'textarea, [contenteditable], .ProseMirror'
+  // The text of a code block in a message (a fenced block): the app keeps it in .epitaxy-fence, as a
+  // plain pre until its code highlighting loads, and then as the pre in the open shadow root of a
+  // diffs-container inside it. Other pre elements, such as the commands and output of tool rows or
+  // the Chat tab's code, are shapes this script was not tested on, and keep the app's direction.
+  const FENCE = '.epitaxy-fence'
   // Blocks of Claude's messages, which the app gives a dir from their first letter
   const MESSAGE_BLOCKS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'UL', 'OL', 'TABLE'])
   const INLINE = new Set(['inline', 'contents', 'none'])
@@ -157,27 +166,29 @@
     return text
   }
 
-  // Whether this script may give a code block (pre) a direction: outside an editor, not a diff, whose
-  // two sides and gutters keep their places, and with no dir of the app's own
+  // Whether this script may give a pre a direction: the text of a code block in a message, also from
+  // inside the shadow root it is drawn in, outside an editor and with no dir of the app's own
   function codeBlock(pre) {
-    if (pre.closest(EDITOR) || pre.closest('[data-diff]')) return false
-    return !pre.hasAttribute('dir') || pre.getAttribute(MARK) === 'code'
+    if (pre.closest(EDITOR) || (pre.hasAttribute('dir') && pre.getAttribute(MARK) !== 'code')) return false
+    for (let el = pre; el; ) {
+      if (el.closest(FENCE)) return true
+      const root = el.getRootNode()
+      el = root instanceof ShadowRoot ? root.host : null
+    }
+    return false
   }
 
-  // A code block's lines, as far as MAX_TEXT: its rows where the app draws one element per line (the
-  // shadow root of its highlighted code), or its text split at line breaks
-  function codeLines(pre) {
+  // A code block's text, as far as MAX_TEXT: its rows joined by line breaks where the app draws one
+  // element per line (the shadow root of its highlighted code), or its text
+  function codeText(pre) {
     const rows = pre.querySelectorAll('[data-line]')
-    if (!rows.length) return (pre.textContent || '').slice(0, MAX_TEXT).split('\n')
-    const lines = []
-    let length = 0
+    if (!rows.length) return (pre.textContent || '').slice(0, MAX_TEXT)
+    let text = ''
     for (const row of rows) {
-      const text = row.textContent || ''
-      lines.push(text)
-      length += text.length
-      if (length > MAX_TEXT) break
+      text += (text ? '\n' : '') + (row.textContent || '')
+      if (text.length > MAX_TEXT) break
     }
-    return lines
+    return text
   }
 
   // The nearest element on the way up whose direction the app chose: its own dir, or bdi. A
@@ -360,7 +371,7 @@
           continue
         }
         if (kind === 'code') {
-          decisions.push([target, kind, !stale.includes(target) && codeWantsRtl(codeLines(target))])
+          decisions.push([target, kind, !stale.includes(target) && codeWantsRtl(codeText(target))])
           continue
         }
         const app = appDir.has(target) ? appDir.get(target)

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import test from 'node:test'
 
 const { wantsRtl, codeWantsRtl } = createRequire(import.meta.url)('../src/page.js')
-const code = (text) => codeWantsRtl(text.split('\n'))
+const code = (text) => codeWantsRtl(text)
 
 test('Persian that starts with a Persian letter reads right to left', () => {
   assert.equal(wantsRtl('قابلیت mods جدید و RTL'), true)
@@ -103,4 +103,17 @@ test('a code block with no Persian is left alone', () => {
   assert.equal(code('git status'), false)
   assert.equal(code(''), false)
   assert.equal(code('\u200F`src/`'), false)
+})
+
+test('code whose Persian sits on lines of its own between lines of code stays left to right', () => {
+  assert.equal(code("cat > notes.md <<'EOF'\nسلام، این متن فارسی است.\nخط دوم هم فارسی است.\nEOF"), false)
+  assert.equal(code('MESSAGE = """\nسلام\nبه سرویس ما خوش آمدید\n"""\nprint(MESSAGE)'), false)
+  assert.equal(code('const text = `\nسلام\nخوش آمدید\n`\nshow(text)'), false)
+  assert.equal(code('<div class="notice">\nسلام\nمتن اطلاعیه در اینجا می‌آید\nو خط دوم آن\n</div>'), false)
+  assert.equal(code('git commit -m "اصلاح دکمهٔ تماس\n\nدکمه دوباره برمی‌گشت چون کد در Code Snippets نبود."'), false)
+})
+
+test('a drafted message may hold a link or an English line of its own', () => {
+  assert.equal(code('سلام، لینک صفحهٔ محصول:\nhttps://example.com/product/123?ref=mail\nلطفاً بررسی کنید.'), true)
+  assert.equal(code('سلام\nPlease find the details below.\nمتن فارسی پیام اینجاست.\nممنون'), true)
 })
