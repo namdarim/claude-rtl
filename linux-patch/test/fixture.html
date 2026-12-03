@@ -2,7 +2,9 @@
 <!-- The shapes the app's pages have, for test/test_browser.py. data-expect says what page.js must do
      with each element: rtl (dir="rtl"), none (leave it), app (keep the app's dir), over (replace a
      direction the app took from the first letter with dir="rtl"), plain (undo a bidi-override), auto
-     (a field gets dir="auto"). Any marked element without data-expect fails. -->
+     (a field gets dir="auto"), code (a code block of Persian prose gets dir="rtl"). Any marked element
+     without data-expect fails. data-expect-line="rtl" or "ltr" checks how a block of text is drawn:
+     its computed direction, and the side its last line sits on. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -25,6 +27,16 @@
   pre { background: #222; color: #eee; padding: 6px }
   .code-value { font-family: monospace; unicode-bidi: bidi-override }
   .message { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 8px 0 }
+  /* The Code tab's code block (EpitaxyCodeBlock): the app's own classes, inline styles and the
+     buttons' column; the text is a block span in a pre, wrapped, with the buttons' width kept free on
+     the right */
+  .codeblock { position: relative; width: fit-content; min-width: min(100%, 318px); max-width: 100% }
+  .fence { border-radius: 8px; overflow: clip }
+  .code-card { white-space: pre-wrap; word-break: break-word; margin: 0; padding: 8px calc(32px + 1ch) 8px calc(10px + 1ch); font: 13px/20px monospace; letter-spacing: calc(round(up, 1ch, 1px / 64) - 1ch); font-feature-settings: "liga", "clig", "calt" }
+  .code-text { display: block; contain: content }
+  .actions { position: absolute; top: 0; bottom: 0; right: 7px; display: flex; align-items: flex-start; pointer-events: none }
+  .copy { width: 28px; height: 28px; margin-top: 4px; border: 1px solid #888; background: #444 }
+  diffs-container { display: block; font-size: 13px; line-height: 20px; --fence-display: grid }
 </style>
 </head>
 <body>
@@ -71,6 +83,37 @@
       <ul dir="ltr" data-expect="over"><li data-expect="none">Docker بی علامت و بی هیچ نشانه</li></ul>
       <p dir="ltr" id="restore" data-expect="app">Docker اول آمده ولی این بند فارسی است.</p>
       <p dir="ltr" id="rewrite" data-expect="over">Markdown اول آمده و بقیهٔ این بند فارسی است.</p>
+    </div>
+    <!-- Code blocks the way the Code tab draws them: dir="ltr" on the block, the text in a pre. A block
+         of Persian prose, such as a message drafted to be copied, reads right to left, even a line of
+         it that opens with a Latin name; code that holds Persian strings, values or comments keeps the
+         app's left to right. More are added by the script below. -->
+    <div class="message message-fa" id="fences" data-expect="none">
+      <p dir="rtl" data-expect="app">پیش‌نویس پیام برای مشتری:</p>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" data-expect="code"><span class="code-text" data-expect-line="rtl">سلام، وقت بخیر
+دکمهٔ تماس دوباره برگشت و الان روی کارت محصول‌های بی‌قیمت و صفحهٔ خود محصول هست.
+WoodMart استایل دکمه را هنوز در تنظیمات داشت، ولی کدی که دکمه را می‌ساخت در Code Snippets نبود.
+درخواست‌های /ajax-products-tabs/ از ساعت ۸:۲۴ تا ۸:۳۳ خطای ۵۰۰ دادند.
+با تشکر</span></pre></div><div class="actions" data-expect="none"><button aria-label="Copy code" class="copy" data-expect="none"></button></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr">def greet(name):
+    print('سلام ' + name)
+    return 'خوش آمدید'
+greet(user)</span></pre></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr">title: عنوان صفحه
+description: توضیح کوتاه دربارهٔ این صفحه
+layout: page</span></pre></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" data-expect="none"><span class="code-text" data-expect-line="ltr"># نصب بسته‌ها
+npm install</span></pre></div></div></div>
+      <!-- Text that streams in: English first, then a Persian draft; and a Persian draft the app
+           replaces with code -->
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" id="streamed" data-expect="code"><span class="code-text" data-expect-line="rtl">Drafting</span></pre></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" data-expect="none"><pre class="code-card" id="recoded" data-expect="none"><span class="code-text" data-expect-line="ltr">این بلوک اول متن فارسی بود.
+بعد اپ آن را با کد عوض کرد.</span></pre></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" id="late-fence" data-expect="none"></div></div></div>
+      <div dir="ltr" class="codeblock" data-expect="app"><div class="relative" data-expect="none"><div data-code-text="" class="fence" id="shadow-fence" data-expect="none"></div></div></div>
+      <div data-expect="none" id="diff-host"></div>
+      <div contenteditable="true" data-expect="none"><pre data-expect="none">سلام، این متن در ویرایشگر است.
+و ویرایشگر جهتش را خودش می‌گذارد.</pre></div>
     </div>
     <!-- Labels the app draws in bdi or with dir="auto", and a dir="ltr" it sets on purpose -->
     <div data-expect="none"><span data-expect="none"><bdi data-expect="over">Docker برای نصب این بسته لازم است</bdi></span></div>
@@ -122,6 +165,95 @@
   setTimeout(() => { document.getElementById('restore').firstChild.nodeValue = 'Docker is an English sentence now.' }, 250)
   setTimeout(() => document.getElementById('rewrite').setAttribute('dir', 'ltr'), 300)
 
+  // Code blocks. A streamed block turns from English into a Persian draft, and its direction must be
+  // set before the next task; a Persian block is replaced with code and gives its direction back.
+  let streamedDir = null
+  setTimeout(() => {
+    document.querySelector('#streamed .code-text').firstChild.nodeValue =
+      'سلام، این پیش‌نویس کم‌کم رسید.\nخط دوم آن هم فارسی است.\nممنون'
+    setTimeout(() => { streamedDir = document.getElementById('streamed').getAttribute('dir') }, 0)
+  }, 110)
+  setTimeout(() => {
+    document.querySelector('#recoded .code-text').firstChild.nodeValue = 'const total = items.length\nconsole.log(total)'
+  }, 210)
+
+  // A pre that is itself the node the app adds
+  setTimeout(() => {
+    const pre = document.createElement('pre')
+    pre.className = 'code-card'
+    pre.setAttribute('data-expect', 'code')
+    const span = document.createElement('span')
+    span.className = 'code-text'
+    span.setAttribute('data-expect-line', 'rtl')
+    span.textContent = 'این متن را اپ بعداً رسم کرد.\nو خود pre به صفحه افزوده شد.\nممنون'
+    pre.append(span)
+    document.getElementById('late-fence').append(pre)
+  }, 140)
+
+  // The shape once the app's code highlighting is loaded: a diffs-container whose open shadow root
+  // the app fills with replaceChildren, one div per line in a two-column grid, all styled inline, as
+  // the app draws its settled code rows. The app attaches the shadow root before the host joins the
+  // page, and rebuilds the rows later, which drops the pre that had a direction.
+  function codeRows(lines, flags, expect, lineExpect) {
+    const make = (tag, style, ...names) => {
+      const el = document.createElement(tag)
+      for (const name of names) el.setAttribute(name, '')
+      el.setAttribute('style', style)
+      return el
+    }
+    const base = 'background-color:#222;color:#eee;box-sizing:border-box;isolation:isolate;font-family:monospace;margin:0'
+    const rows = `grid-row:span ${lines.length}`
+    const pre = make('pre', `${base};display:block;padding:8px calc(32px + 1ch) 8px calc(10px + 1ch)`, ...flags)
+    pre.setAttribute('data-expect', expect)
+    const content = make('div', `box-sizing:border-box;display:grid;grid-template:subgrid/subgrid;grid-column:2;min-width:0;${rows}`, 'data-content')
+    lines.forEach((text, i) => {
+      const line = make('div', 'box-sizing:border-box;position:relative;min-height:1lh;padding-inline:0;white-space:pre-wrap;word-break:break-word')
+      line.setAttribute('data-line', String(i + 1))
+      line.setAttribute('data-line-type', 'context')
+      line.textContent = text
+      content.append(line)
+    })
+    if (lineExpect) content.lastElementChild.setAttribute('data-expect-line', lineExpect)
+    const code = make('code', `${base};padding:0;display:var(--fence-display,block);grid-auto-flow:dense;grid-template-columns:minmax(min-content,max-content) 1fr;overflow:clip`, 'data-code')
+    code.append(make('div', `box-sizing:border-box;display:grid;grid-template:subgrid/subgrid;grid-column:1;user-select:none;${rows}`, 'data-gutter'), content)
+    pre.append(code)
+    return pre
+  }
+  const drawn = (parent, pre) => {
+    const host = document.createElement('diffs-container')
+    host.setAttribute('data-expect', 'none')
+    const root = host.attachShadow({ mode: 'open' })
+    document.getElementById(parent).append(host)
+    root.replaceChildren(pre)
+    return root
+  }
+  const DRAFT = ['سلام، وقت بخیر', 'Elementor ابزار تصویر محصول را دوباره ساخت و صفحه درست شد.', 'لطفاً یک بار دیگر صفحهٔ محصول را ببینید.']
+  let shadowFence = null
+  setTimeout(() => {
+    shadowFence = drawn('shadow-fence', codeRows([...DRAFT, 'با تشکر'], ['data-file', 'data-disable-line-numbers'], 'code', 'rtl'))
+  }, 60)
+  setTimeout(() => shadowFence.replaceChildren(codeRows([...DRAFT, 'ممنون'], ['data-file', 'data-disable-line-numbers'], 'code', 'rtl')), 180)
+  // A diff the same library draws: its sides and gutters keep their places
+  setTimeout(() => drawn('diff-host', codeRows(['سلام، این خط حذف شد.', 'سلام، این خط افزوده شد.'], ['data-diff'], 'none', null)), 70)
+
+  // The side the last line of a block's text sits on: right, left, both when it fills the line, or
+  // middle. The last line of each block checked is a single run, so it is one rect.
+  const side = (el) => {
+    let last = null
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeValue.trim()) last = node
+    if (!last) return 'empty'
+    const range = document.createRange()
+    range.selectNodeContents(last)
+    const rects = range.getClientRects()
+    const line = rects[rects.length - 1]
+    const box = el.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    const atLeft = Math.abs(line.left - (box.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth))) < 2
+    const atRight = Math.abs(line.right - (box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth))) < 2
+    return atLeft && atRight ? 'both' : atRight ? 'right' : atLeft ? 'left' : 'middle'
+  }
+
   setTimeout(() => {
     const results = []
     const visit = (root, where) => {
@@ -133,14 +265,21 @@
           if (mark !== null) results.push({ el: label, want: 'unmarked', got: mark, ok: false })
         } else {
           const got = mark ?? (el.hasAttribute('dir') ? 'app' : 'none')
-          const ok = want === got && (!['rtl', 'over'].includes(want) || el.getAttribute('dir') === 'rtl')
+          const ok = want === got && (!['rtl', 'over', 'code'].includes(want) || el.getAttribute('dir') === 'rtl')
           results.push({ el: label, want, got, ok })
+        }
+        const line = el.getAttribute('data-expect-line')
+        if (line !== null) {
+          const drawnWant = `${line} ${line === 'rtl' ? 'right' : 'left'}`
+          const drawnGot = `${getComputedStyle(el).direction} ${side(el)}`
+          results.push({ el: `${label}, as drawn`, want: drawnWant, got: drawnGot, ok: drawnWant === drawnGot })
         }
         if (el.shadowRoot) visit(el.shadowRoot, 'shadow ')
       }
     }
     visit(document, '')
     results.push({ el: 'late paragraph, one task after it arrived', want: 'rtl', got: lateDir || 'none', ok: lateDir === 'rtl' })
+    results.push({ el: 'streamed code block, one task after it turned Persian', want: 'rtl', got: streamedDir || 'none', ok: streamedDir === 'rtl' })
     const value = document.querySelector('.code-value')
     if (value.getAttribute('dir') !== 'ltr') {
       results.push({ el: 'bidi-override value after a re-render', want: 'dir ltr', got: `dir ${value.getAttribute('dir')}`, ok: false })

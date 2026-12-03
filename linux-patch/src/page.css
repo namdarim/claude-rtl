@@ -1,7 +1,9 @@
 /* Right-to-left text the app lays out left to right, or gave a direction from its first letter
-   that page.js replaced. */
+   that page.js replaced, and a code block of Persian prose. Not inside a shadow root, which this
+   sheet does not reach; there the lines keep the start alignment they inherit. */
 [data-rtl-patch="rtl"],
-[data-rtl-patch="over"] {
+[data-rtl-patch="over"],
+[data-rtl-patch="code"] {
   text-align: start !important;
 }
 

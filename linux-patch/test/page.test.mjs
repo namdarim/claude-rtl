@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 
-const { wantsRtl } = createRequire(import.meta.url)('../src/page.js')
+const { wantsRtl, codeWantsRtl } = createRequire(import.meta.url)('../src/page.js')
+const code = (text) => codeWantsRtl(text.split('\n'))
 
 test('Persian that starts with a Persian letter reads right to left', () => {
   assert.equal(wantsRtl('قابلیت mods جدید و RTL'), true)
@@ -57,4 +58,49 @@ test('quoted text does not count, in «», “” or ""', () => {
   assert.equal(wantsRtl('Rename «قابلیت ماد و نمایش راست به چپ» now'), false)
   assert.equal(wantsRtl('Session "قابلیت ماد و نمایش" was renamed'), false)
   assert.equal(wantsRtl('Save "draft" را بزن'), true)
+})
+
+// Code blocks: Persian prose in a fence, such as a message drafted to be copied, reads right to left;
+// code that holds Persian keeps the app's left to right
+
+test('a message drafted in a code block reads right to left', () => {
+  assert.equal(code('سلام، وقت بخیر\n' +
+    'دکمهٔ تماس دوباره برگشت و الان روی کارت محصول‌های بی‌قیمت هست.\n' +
+    'استایلش هنوز توی تنظیمات WoodMart بود، ولی کدی که دکمه را می‌ساخت در Code Snippets نبود.\n' +
+    'درخواست‌های /ajax-products-tabs/ از ساعت ۸:۲۴ تا ۸:۳۳ خطای ۵۰۰ دادند.\n' +
+    'با تشکر'), true)
+  assert.equal(code('سلام، این پیش‌نویس فقط یک خط است.'), true)
+})
+
+test('a drafted paragraph may open with a Latin name', () => {
+  assert.equal(code('WoodMart ساعت ۱۴:۱۱ آپدیت شد و قالب دوباره سالم است.\nلطفاً یک بار دیگر صفحهٔ محصول را ببینید.'), true)
+  assert.equal(code('سلام\nElementor ابزار تصویر محصول را دوباره ساخت.\nممنون'), true)
+})
+
+test('a Persian document shown as a code block reads right to left', () => {
+  assert.equal(code('# راهنمای نصب\n\n\u200F`tools/install.sh` را با sudo اجرا کنید.\n' +
+    '- \u200Fنسخهٔ اصلی در `/var/backups` می‌ماند.\n| \u200F`src/` | \u200Fمنبع وصله |'), true)
+})
+
+test('code that quotes Persian stays left to right', () => {
+  assert.equal(code("def greet(name):\n    print('سلام ' + name)\n    return 'خوش آمدید'"), false)
+  assert.equal(code('{\n  "نام": "علی",\n  "شهر": "تهران"\n}'), false)
+  assert.equal(code('git commit -m "اصلاح دکمهٔ تماس"'), false)
+  assert.equal(code('<string name="app_name">پیام‌ها</string>'), false)
+})
+
+test('code whose values are Persian stays left to right', () => {
+  assert.equal(code('title: عنوان صفحه\ndescription: توضیح کوتاه دربارهٔ این صفحه'), false)
+})
+
+test('a Persian comment over a command stays left to right', () => {
+  assert.equal(code('# نصب بسته‌ها\nnpm install'), false)
+  assert.equal(code('# خواندن فایل ورودی\ndata = pd.read_csv(path, encoding=enc)\n# نوشتن خروجی\nwrite_output(data, path)'), false)
+  assert.equal(code('sudo bash tools/install.sh\n[sudo] password for user: گذرواژه'), false)
+})
+
+test('a code block with no Persian is left alone', () => {
+  assert.equal(code('git status'), false)
+  assert.equal(code(''), false)
+  assert.equal(code('\u200F`src/`'), false)
 })

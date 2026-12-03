@@ -16,16 +16,30 @@
   // old marks rule (rtl-marks) used for replies. A Persian line made mostly of English terms, such as
   // "Docker و Redis", passes; an English sentence with one Persian word in it does not.
   const PERSIAN_SHARE = 1 / 3
+  // A code block where only half the lines open with a right-to-left letter is Persian prose when at
+  // least this share of its words are Persian, as a short draft whose other paragraph opens with a
+  // Latin name is; a Persian comment over a command is not
+  const PROSE_SHARE = 2 / 3
+  // Text in quotes or backticks says nothing about a line of code: code that prints or matches a
+  // Persian string, or a Persian value in JSON, is still code
+  const CODE_QUOTED = /«[^«»]*»|“[^“”]*”|"[^"\n]*"|'[^'\n]*'|`[^`\n]*`/g
+  const MAX_TEXT = 4000
 
-  // Whether text outside quotes is Persian by its words. Words, not letters, since Latin words such
-  // as "message" are long: counted by letters, a title could flip on one stray letter.
-  function isPersian(text) {
+  // Words outside quotes: how many have right-to-left letters, and how many only Latin ones
+  function countWords(text) {
     let rtl = 0
     let ltr = 0
     for (const word of text.replace(QUOTED, ' ').split(/\s+/)) {
       if (RTL_CHAR.test(word)) rtl++
       else if (LTR_CHAR.test(word)) ltr++
     }
+    return [rtl, ltr]
+  }
+
+  // Whether text outside quotes is Persian by its words. Words, not letters, since Latin words such
+  // as "message" are long: counted by letters, a title could flip on one stray letter.
+  function isPersian(text) {
+    const [rtl, ltr] = countWords(text)
     return rtl > 0 && rtl >= (rtl + ltr) * PERSIAN_SHARE
   }
 
@@ -42,8 +56,40 @@
     return RTL_PUNCT.test(s.replace(QUOTED, ' ')) || isPersian(s)
   }
 
+  // The direction the browser takes from the first strong letter, as for dir="auto" and bdi
+  function firstStrong(text) {
+    for (const ch of text.slice(0, MAX_TEXT)) {
+      if (ch === '\u200F' || RTL_CHAR.test(ch)) return 'rtl'
+      if (ch === '\u200E' || LTR_CHAR.test(ch)) return 'ltr'
+    }
+    return null
+  }
+
+  // Whether a code block is Persian prose, such as a message drafted to be copied, rather than code
+  // that holds Persian. Its lines are read outside quotes and backticks: more than half of those with
+  // letters open with a right-to-left one and a third of its words are Persian, or half of them do
+  // and two thirds of its words are. Code that quotes Persian, has Persian values or a Persian comment
+  // over a command keeps the app's left to right. The whole block then reads right to left, as a
+  // Persian message does, so a line that opens with a Latin name reads in order with the rest.
+  function codeWantsRtl(lines) {
+    let counted = 0
+    let opensRtl = 0
+    let text = ''
+    for (const line of lines) {
+      const bare = line.replace(CODE_QUOTED, ' ')
+      const dir = firstStrong(bare)
+      if (!dir) continue
+      counted++
+      if (dir === 'rtl') opensRtl++
+      text += '\n' + bare
+    }
+    if (opensRtl === 0 || opensRtl * 2 < counted) return false
+    const [rtl, ltr] = countWords(text)
+    return rtl > 0 && rtl >= (rtl + ltr) * (opensRtl * 2 > counted ? PERSIAN_SHARE : PROSE_SHARE)
+  }
+
   if (typeof window === 'undefined') {
-    module.exports = { wantsRtl }
+    module.exports = { wantsRtl, codeWantsRtl }
     return
   }
   if (window.__rtlPatch) return
@@ -53,8 +99,10 @@
   // The app's own dir on an element whose direction this script replaced, given back if the text
   // stops wanting right to left
   const APP = 'data-rtl-patch-app'
-  // Text that keeps its own direction: code, editors and form fields
+  // Text that keeps its own direction: code, editors and form fields. A code block (pre) is the one
+  // exception, decided as a whole by codeWantsRtl before this applies.
   const SKIP = 'pre, code, kbd, samp, svg, math, textarea, input, select, [contenteditable], .ProseMirror, .font-mono, [data-code]'
+  const EDITOR = 'textarea, [contenteditable], .ProseMirror'
   // Blocks of Claude's messages, which the app gives a dir from their first letter
   const MESSAGE_BLOCKS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'UL', 'OL', 'TABLE'])
   const INLINE = new Set(['inline', 'contents', 'none'])
@@ -63,7 +111,6 @@
   const BLOCK = 'address, article, aside, blockquote, details, dialog, div, dl, fieldset, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hr, li, main, nav, ol, p, pre, section, table, ul, button, img, svg, video, canvas, iframe, textarea, input, select'
   const FIELDS = 'textarea:not([dir]), input:not([dir]):not([type]), input[type="text"]:not([dir]), input[type="search"]:not([dir])'
   const MAX_SCAN = 20000
-  const MAX_TEXT = 4000
   // How far up from English text to look for a paragraph this script marked
   const MAX_UP = 8
   // Inside a block of a message: the items and rows of a list or table
@@ -110,13 +157,27 @@
     return text
   }
 
-  // The direction the browser takes from the first strong letter, as for dir="auto" and bdi
-  function firstStrong(text) {
-    for (const ch of text.slice(0, MAX_TEXT)) {
-      if (ch === '\u200F' || RTL_CHAR.test(ch)) return 'rtl'
-      if (ch === '\u200E' || LTR_CHAR.test(ch)) return 'ltr'
+  // Whether this script may give a code block (pre) a direction: outside an editor, not a diff, whose
+  // two sides and gutters keep their places, and with no dir of the app's own
+  function codeBlock(pre) {
+    if (pre.closest(EDITOR) || pre.closest('[data-diff]')) return false
+    return !pre.hasAttribute('dir') || pre.getAttribute(MARK) === 'code'
+  }
+
+  // A code block's lines, as far as MAX_TEXT: its rows where the app draws one element per line (the
+  // shadow root of its highlighted code), or its text split at line breaks
+  function codeLines(pre) {
+    const rows = pre.querySelectorAll('[data-line]')
+    if (!rows.length) return (pre.textContent || '').slice(0, MAX_TEXT).split('\n')
+    const lines = []
+    let length = 0
+    for (const row of rows) {
+      const text = row.textContent || ''
+      lines.push(text)
+      length += text.length
+      if (length > MAX_TEXT) break
     }
-    return null
+    return lines
   }
 
   // The nearest element on the way up whose direction the app chose: its own dir, or bdi. A
@@ -144,12 +205,13 @@
   function markedAbove(el) {
     for (let cur = el, n = 0; cur && cur.nodeType === 1 && n < MAX_UP; cur = cur.parentElement, n++) {
       const mark = cur.getAttribute(MARK)
-      if (mark === 'rtl' || mark === 'over') return cur
+      if (mark === 'rtl' || mark === 'over' || mark === 'code') return cur
     }
     return null
   }
 
-  const kindOf = (el) => (el.getAttribute(MARK) === 'over' ? 'app' : 'leaf')
+  const KINDS = { over: 'app', code: 'code' }
+  const kindOf = (el) => KINDS[el.getAttribute(MARK)] ?? 'leaf'
 
   // The element that holds a message's blocks, which the app lays out as the children of a grid:
   // the parent of the outermost block, going up through lists and tables
@@ -180,16 +242,20 @@
       const mark = cur.getAttribute(MARK)
       if (mark === 'rtl') return [cur, 'leaf']
       if (mark === 'over') return [cur, 'app']
+      if (mark === 'code') return [cur, 'code']
       if (MESSAGE_BLOCKS.has(cur.tagName) && cur.hasAttribute('dir')) return cur.closest(SKIP) ? null : [cur, 'app']
     }
     return null
   }
 
   // What right-to-left text belongs to: [the element whose direction decides it, 'leaf' for a
-  // paragraph with no direction from the app or 'app' for one the app took from the first letter],
-  // or null when the direction is not this script's to decide. A value the app draws as code with
-  // bidi-override shows Persian letters in reverse order, so that element goes into `plain` instead.
+  // paragraph with no direction from the app, 'app' for one the app took from the first letter, or
+  // 'code' for a code block, which is decided as a whole], or null when the direction is not this
+  // script's to decide. A value the app draws as code with bidi-override shows Persian letters in
+  // reverse order, so that element goes into `plain` instead.
   function paragraphFor(el, plain) {
+    const pre = el.closest('pre')
+    if (pre) return codeBlock(pre) ? [pre, 'code'] : null
     if (el.closest(SKIP)) return null
     const forced = el.closest('[dir="ltr"]')
     if (forced) {
@@ -247,8 +313,8 @@
       try {
         const mark = el.getAttribute(MARK)
         const dir = el.getAttribute('dir')
-        if (mark === 'plain' || mark === 'auto' || ((mark === 'rtl' || mark === 'over') && dir === 'rtl')) continue
-        if (mark === 'rtl') stale.push(el)
+        if (mark === 'plain' || mark === 'auto' || ((mark === 'rtl' || mark === 'over' || mark === 'code') && dir === 'rtl')) continue
+        if (mark === 'rtl' || mark === 'code') stale.push(el)
         if (mark === 'over' || fromFirstLetter(el)) {
           appDir.set(el, dir ?? '')
           targets.set(el, 'app')
@@ -293,6 +359,10 @@
           decisions.push([target, kind, text !== null && text.trim().length > 1 && wantsRtl(text)])
           continue
         }
+        if (kind === 'code') {
+          decisions.push([target, kind, !stale.includes(target) && codeWantsRtl(codeLines(target))])
+          continue
+        }
         const app = appDir.has(target) ? appDir.get(target)
           : target.getAttribute(MARK) === 'over' ? target.getAttribute(APP) ?? '' : target.getAttribute('dir') ?? ''
         const persian = inPersian.has(target)
@@ -309,11 +379,12 @@
     for (const el of stale) el.removeAttribute(MARK)
     for (const [target, kind, rtl, app] of decisions) {
       const mark = target.getAttribute(MARK)
-      if (kind === 'leaf') {
-        if (rtl && mark !== 'rtl') {
+      if (kind === 'leaf' || kind === 'code') {
+        const own = kind === 'leaf' ? 'rtl' : 'code'
+        if (rtl && mark !== own) {
           target.setAttribute('dir', 'rtl')
-          target.setAttribute(MARK, 'rtl')
-        } else if (!rtl && mark === 'rtl') {
+          target.setAttribute(MARK, own)
+        } else if (!rtl && mark === own) {
           target.removeAttribute('dir')
           target.removeAttribute(MARK)
         }
@@ -353,9 +424,11 @@
   }
 
   // The text nodes under a node that joined the page, and the fields in it for dir="auto". Text
-  // inside code and editors is collected too; paragraphFor turns it away.
+  // inside code and editors is collected too; paragraphFor turns it away, but for a code block, which
+  // it decides as a whole. So a node that joins inside a code block, or is one, as when the app
+  // rebuilds the rows of its highlighted code, is read like any other.
   function gather(root, texts, fields) {
-    if (root.nodeType === 1 && root.matches(SKIP)) {
+    if (root.nodeType === 1 && root.matches(SKIP) && !root.closest('pre')) {
       if (root.matches(FIELDS)) fields.push(root)
       return
     }
