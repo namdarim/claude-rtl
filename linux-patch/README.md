@@ -9,7 +9,7 @@ A patch for the official Claude desktop app on Linux that gives right-to-left te
 ## Conditions
 
 - **Linux with the official package only:** the `claude-desktop` package from Anthropic's apt repository (`downloads.claude.ai/claude-desktop/apt`), installed in `/usr/lib/claude-desktop`, on a system with `dpkg` (Debian, Ubuntu and their relatives). AppImage, Flatpak, Snap and community repackagings of the app are laid out differently and are not supported.
-- **Tested versions:** Debian 13 with app versions 2.26454.2, 2.31226.1 and 2.42304.0, in October 2026; 2.37337.1 passed the tests but was not tried in the running app. A later version can change its pages; the patch may then miss some text or stop working. The app itself keeps working, and `revert.sh` puts the original back.
+- **Tested versions:** Debian 13 with app versions 2.26454.2, 2.31226.1 and 2.42304.0 in October 2026, and 18.19841.1 in December 2026; 2.37337.1 passed the tests but was not tried in the running app. A later version can change its pages; the patch may then miss some text or stop working. The app itself keeps working, and `revert.sh` puts the original back.
 - **Every app update removes the patch:** an update replaces the patched file, and the app then runs as before, without the patch. Run `install.sh` again after each update, or let the apt hook do it (see [Install](#install)).
 - **`sudo` and Python 3.** Run the scripts from a regular terminal. A terminal inside the Claude app can run with "no new privileges", and `sudo` then refuses to run.
 - **Not supported by Anthropic.** This is an unofficial change to Anthropic's app. If something in the app breaks, undo the patch before you report it to Anthropic, and check that changing the app is acceptable under the terms that apply to you. You use it at your own risk; see the [license](../LICENSE).
@@ -73,6 +73,7 @@ sudo apt-get install --reinstall claude-desktop
 
 - The message editor (ProseMirror) is not changed, because changing its page structure breaks editing. What you type is shown the way the app shows it.
 - A one-line label, such as a session title, gets the right word order but stays aligned to the left of its place.
+- A code block of Persian prose that is narrower than the message reads right to left, but its frame is only as wide as its text and stays on the left of the message, where the app places it.
 - The app turns bidi marks such as U+200F into `�` in the question dialog and drops them from labels. The patch does not bring them back, but with the patch the marks are not needed.
 
 ## Tests
