@@ -112,6 +112,11 @@
   // diffs-container inside it. Other pre elements, such as the commands and output of tool rows or
   // the Chat tab's code, are shapes this script was not tested on, and keep the app's direction.
   const FENCE = '.epitaxy-fence'
+  // The box of a code block in a message, as wide as its text: the app lays it out on the left, and
+  // on the right only in a right-to-left message. In a block with output the app wraps the code in a
+  // box of its own (.epitaxy-codeblock-source) inside one as wide as the message; that code is a
+  // command, and its box stays where the app put it.
+  const FRAME = '.epitaxy-codeblock'
   // Blocks of Claude's messages, which the app gives a dir from their first letter
   const MESSAGE_BLOCKS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'UL', 'OL', 'TABLE'])
   const INLINE = new Set(['inline', 'contents', 'none'])
@@ -189,6 +194,27 @@
       if (text.length > MAX_TEXT) break
     }
     return text
+  }
+
+  // The box of the code block a node is in, also from inside the shadow root its code is drawn in
+  function frameOf(node) {
+    for (let el = node; el; ) {
+      const frame = el.closest(FRAME)
+      if (frame) return frame
+      const root = el.getRootNode()
+      el = root instanceof ShadowRoot ? root.host : null
+    }
+    return null
+  }
+
+  // The pre elements in a code block's box: in its own tree, and in the open shadow roots of the
+  // elements in it that are not inside a pre
+  function presIn(frame) {
+    const pres = [...frame.querySelectorAll('pre')]
+    for (const el of frame.querySelectorAll('*:not(pre *)')) {
+      if (el.shadowRoot) pres.push(...el.shadowRoot.querySelectorAll('pre'))
+    }
+    return pres
   }
 
   // The nearest element on the way up whose direction the app chose: its own dir, or bdi. A
@@ -382,6 +408,41 @@
         decisions.push([target, kind, (persian || wantsRtl(text)) && shown !== 'rtl', app])
       } catch { /* leave this element as the app drew it */ }
     }
+    // A code block's box sits on the right while a pre in it reads right to left: one decided so now,
+    // or one still marked from before. A marked box is read again when a pre in it is decided against,
+    // the app gives one a dir of its own, or something in it is taken out, as when the app replaces a
+    // pre of prose with a pre of code, whose text then has nothing that leads back to the mark.
+    const frames = new Map()
+    try {
+      const codeNow = new Map()
+      const rtlNow = new Set()
+      const boxes = new Set()
+      for (const [target, kind, rtl] of decisions) {
+        if (kind !== 'code') continue
+        codeNow.set(target, rtl)
+        const frame = frameOf(target)
+        if (!frame) continue
+        boxes.add(frame)
+        if (rtl) rtlNow.add(frame)
+      }
+      // A pre whose dir the app wrote loses its mark below, also when its text did not change
+      for (const el of stale) {
+        if (el.getAttribute(MARK) !== 'code') continue
+        codeNow.set(el, false)
+        const frame = frameOf(el)
+        if (frame) boxes.add(frame)
+      }
+      for (const el of emptied) {
+        const frame = frameOf(el)
+        if (frame) boxes.add(frame)
+      }
+      for (const frame of boxes) {
+        if (rtlNow.has(frame)) frames.set(frame, true)
+        else if (frame.getAttribute(MARK) === 'frame') {
+          frames.set(frame, presIn(frame).some((pre) => !codeNow.has(pre) && pre.getAttribute(MARK) === 'code'))
+        }
+      }
+    } catch { /* leave the boxes where they are */ }
     for (const el of plain) el.setAttribute(MARK, 'plain')
     for (const field of fields) {
       field.setAttribute('dir', 'auto')
@@ -414,6 +475,11 @@
         target.removeAttribute(APP)
         target.removeAttribute(MARK)
       }
+    }
+    for (const [frame, rtl] of frames) {
+      const mark = frame.getAttribute(MARK)
+      if (rtl && mark === null) frame.setAttribute(MARK, 'frame')
+      else if (!rtl && mark === 'frame') frame.removeAttribute(MARK)
     }
   }
 
@@ -469,7 +535,11 @@
           texts.push(m.target)
           continue
         }
-        if (m.removedNodes.length && m.target.nodeType === 1) emptied.push(m.target)
+        // What lost content: an element, or for a shadow root the app refilled, its host
+        if (m.removedNodes.length) {
+          if (m.target.nodeType === 1) emptied.push(m.target)
+          else if (m.target instanceof ShadowRoot) emptied.push(m.target.host)
+        }
         for (const node of m.addedNodes) {
           if (node.nodeType === 3) texts.push(node)
           else if (node.nodeType === 1 && node.isConnected) gather(node, texts, fields)

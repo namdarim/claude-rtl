@@ -7,6 +7,13 @@
   text-align: start !important;
 }
 
+/* The box of such a code block, when narrower than the message: on the right, where the app puts a
+   code block in a right-to-left message. Its own dir stays the app's ltr. The box is in the page
+   even when its code is drawn in a shadow root, so this reaches it there too. */
+[data-rtl-patch="frame"] {
+  margin-left: auto !important;
+}
+
 /* A value the app draws as code with bidi-override: let each line take its own direction. */
 [data-rtl-patch="plain"] {
   unicode-bidi: plaintext !important;

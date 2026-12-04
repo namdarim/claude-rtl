@@ -14,7 +14,10 @@ import sys
 CHROME = '/usr/bin/google-chrome'
 HERE = os.path.dirname(os.path.abspath(__file__))
 URL = 'file://' + os.path.join(HERE, 'fixture.html')
-FLAGS = ['--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--virtual-time-budget=5000']
+# The window the report and the screenshot share: wide enough that a short code block's box is
+# narrower than its message, so the side it sits on can be checked
+FLAGS = ['--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--virtual-time-budget=5000',
+         '--window-size=1100,700']
 
 
 def main(argv):
@@ -29,7 +32,7 @@ def main(argv):
         print(f"FAIL {r['el']}: want {r['want']}, got {r['got']}")
     print(f'{len(results) - len(failed)} of {len(results)} elements as expected')
     if len(argv) == 3 and argv[1] == '--screenshot':
-        subprocess.run([CHROME, *FLAGS, '--window-size=1100,700', f'--screenshot={argv[2]}', URL],
+        subprocess.run([CHROME, *FLAGS, f'--screenshot={argv[2]}', URL],
                        capture_output=True, timeout=120, check=True)
         print(f'screenshot: {argv[2]}')
     return 1 if failed else 0
